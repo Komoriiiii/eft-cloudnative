@@ -1,0 +1,108 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - cloudnative-net
+
+  ms-events:
+    image: ${IMAGE_REGISTRY}/ms-events:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SECURITY_ENABLED: ${SECURITY_ENABLED:-true}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI}
+      AZURE_JWK_SET_URI: ${AZURE_JWK_SET_URI}
+      ORACLE_JDBC_URL: ${ORACLE_JDBC_URL}
+      ORACLE_USERNAME: ${ORACLE_USERNAME}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      STORAGE_MODE: ${STORAGE_MODE:-s3}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    networks:
+      - cloudnative-net
+
+  ms-orders-queue:
+    image: ${IMAGE_REGISTRY}/ms-orders-queue:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      ms-events:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      SECURITY_ENABLED: ${SECURITY_ENABLED:-true}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI}
+      AZURE_JWK_SET_URI: ${AZURE_JWK_SET_URI}
+      ORACLE_JDBC_URL: ${ORACLE_JDBC_URL}
+      ORACLE_USERNAME: ${ORACLE_USERNAME}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASS}
+      RABBITMQ_AUTO_CONSUME: ${RABBITMQ_AUTO_CONSUME:-false}
+      EVENTS_SERVICE_URL: ${EVENTS_SERVICE_URL:-http://ms-events:8081}
+      STORAGE_MODE: ${STORAGE_MODE:-s3}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    networks:
+      - cloudnative-net
+
+  ms-bff:
+    image: ${IMAGE_REGISTRY}/ms-bff:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      - ms-events
+      - ms-orders-queue
+    environment:
+      SECURITY_ENABLED: ${SECURITY_ENABLED:-true}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI}
+      AZURE_JWK_SET_URI: ${AZURE_JWK_SET_URI}
+      EVENTS_SERVICE_URL: ${EVENTS_SERVICE_URL:-http://ms-events:8081}
+      ORDERS_SERVICE_URL: ${ORDERS_SERVICE_URL:-http://ms-orders-queue:8082}
+    networks:
+      - cloudnative-net
+
+  frontend:
+    image: ${IMAGE_REGISTRY}/frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - ms-bff
+    networks:
+      - cloudnative-net
+
+volumes:
+  rabbitmq_data:
+
+networks:
+  cloudnative-net:
+    driver: bridge

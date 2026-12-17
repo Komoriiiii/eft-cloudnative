@@ -1,0 +1,160 @@
+openapi: 3.0.3
+info:
+  title: Plataforma de Venta de Entradas - Cloud Native (BFF & API Manager)
+  version: 1.0.0
+  description: |
+    Especificacion OpenAPI para registrar todos los endpoints en un API Manager
+    (AWS API Gateway o Azure API Management). Protegido con JWT Bearer emitido por
+    Microsoft Entra ID (Azure AD).
+servers:
+  - url: http://localhost:8080
+    description: Ambiente Local Docker (BFF)
+  - url: https://{api-id}.execute-api.{region}.amazonaws.com/prod
+    description: AWS API Gateway (reemplazar al desplegar)
+    variables:
+      api-id:
+        default: xxxxxxxxxx
+      region:
+        default: us-east-1
+security:
+  - azureAdJwt: []
+components:
+  securitySchemes:
+    azureAdJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    EventRequest:
+      type: object
+      required: [nombre, fechaEvento, ubicacion, precio, entradasDisponibles]
+      properties:
+        nombre: { type: string, example: "Conferencia Cloud Native 2027" }
+        descripcion: { type: string, example: "Charlas de Spring Boot, RabbitMQ y AWS" }
+        fechaEvento: { type: string, format: date-time, example: "2027-06-15T10:00:00" }
+        ubicacion: { type: string, example: "Auditorio Duoc UC" }
+        precio: { type: number, example: 25000 }
+        entradasDisponibles: { type: integer, example: 120 }
+    PurchaseRequest:
+      type: object
+      required: [eventoId, cantidad]
+      properties:
+        eventoId: { type: integer, example: 1 }
+        cantidad: { type: integer, minimum: 1, example: 2 }
+        compradorEmail: { type: string, format: email, example: "cliente@duocuc.cl" }
+paths:
+  /api/bff/health:
+    get:
+      summary: Estado del BFF y URLs downstream
+      security: []
+      responses:
+        "200": { description: Servicio operativo }
+  /api/bff/events:
+    get:
+      summary: Listar todos los eventos disponibles
+      security: []
+      responses:
+        "200": { description: Lista JSON de eventos }
+    post:
+      summary: Agregar un nuevo evento
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventRequest" }
+      responses:
+        "201": { description: Evento creado }
+  /api/bff/events/{id}:
+    get:
+      summary: Obtener detalle de un evento
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Evento encontrado }
+        "404": { description: Evento no encontrado }
+  /api/bff/events/{id}/image:
+    post:
+      summary: Subir afiche de evento a Cloud Storage (AWS S3)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200": { description: Imagen almacenada y URL actualizada }
+    get:
+      summary: Descargar afiche del evento
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Archivo binario de imagen }
+  /api/bff/queue/status:
+    get:
+      summary: Ver mensajes pendientes en la cola RabbitMQ
+      responses:
+        "200": { description: Estado de la cola }
+  /api/bff/tickets/produce:
+    post:
+      summary: PRODUCIR mensaje de compra de entradas en cola RabbitMQ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseRequest" }
+      responses:
+        "202": { description: Mensaje encolado en RabbitMQ }
+  /api/bff/tickets/consume:
+    post:
+      summary: CONSUMIR mensaje desde RabbitMQ y generar resumen de compra
+      responses:
+        "200": { description: Orden confirmada con detalle o cola vacia }
+  /api/bff/tickets/purchase:
+    post:
+      summary: Flujo completo en 1 paso (produce + consume en cola RabbitMQ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PurchaseRequest" }
+      responses:
+        "200": { description: Resumen de compra y URL de comprobante en Cloud Storage }
+  /api/bff/orders:
+    get:
+      summary: Listar ordenes confirmadas
+      responses:
+        "200": { description: Lista JSON de ordenes }
+  /api/bff/orders/{id}:
+    get:
+      summary: Obtener detalle de una orden
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Resumen de orden }
+  /api/bff/orders/{id}/receipt:
+    get:
+      summary: Consultar comprobante JSON almacenado en Cloud Storage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Comprobante JSON }

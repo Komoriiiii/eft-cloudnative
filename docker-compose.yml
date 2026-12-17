@@ -1,0 +1,119 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: eventos-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-guest}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - cloudnative-net
+
+  ms-events:
+    build:
+      context: ./ms-events
+    container_name: eventos-ms-events
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SECURITY_ENABLED: ${SECURITY_ENABLED:-false}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI:-https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0}
+      AZURE_JWK_SET_URI: ${AZURE_JWK_SET_URI:-https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/discovery/v2.0/keys}
+      ORACLE_JDBC_URL: ${ORACLE_JDBC_URL:-jdbc:oracle:thin:@//oracle:1521/XEPDB1}
+      ORACLE_USERNAME: ${ORACLE_USERNAME:-EVENTOS_APP}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-ChangeMeOracle123}
+      STORAGE_MODE: ${STORAGE_MODE:-local}
+      STORAGE_LOCAL_DIR: /data/storage
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-duoc-eventos-cloud-storage}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    volumes:
+      - cloud_storage_local:/data/storage
+    networks:
+      - cloudnative-net
+
+  ms-orders-queue:
+    build:
+      context: ./ms-orders-queue
+    container_name: eventos-ms-orders-queue
+    ports:
+      - "8082:8082"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      ms-events:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SECURITY_ENABLED: ${SECURITY_ENABLED:-false}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI:-https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0}
+      AZURE_JWK_SET_URI: ${AZURE_JWK_SET_URI:-https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/discovery/v2.0/keys}
+      ORACLE_JDBC_URL: ${ORACLE_JDBC_URL:-jdbc:oracle:thin:@//oracle:1521/XEPDB1}
+      ORACLE_USERNAME: ${ORACLE_USERNAME:-EVENTOS_APP}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-ChangeMeOracle123}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASS: ${RABBITMQ_PASS:-guest}
+      RABBITMQ_AUTO_CONSUME: ${RABBITMQ_AUTO_CONSUME:-false}
+      EVENTS_SERVICE_URL: ${EVENTS_SERVICE_URL:-http://ms-events:8081}
+      STORAGE_MODE: ${STORAGE_MODE:-local}
+      STORAGE_LOCAL_DIR: /data/storage
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-duoc-eventos-cloud-storage}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    volumes:
+      - cloud_storage_local:/data/storage
+    networks:
+      - cloudnative-net
+
+  ms-bff:
+    build:
+      context: ./ms-bff
+    container_name: eventos-ms-bff
+    ports:
+      - "8080:8080"
+    depends_on:
+      - ms-events
+      - ms-orders-queue
+    environment:
+      SECURITY_ENABLED: ${SECURITY_ENABLED:-false}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI:-https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0}
+      AZURE_JWK_SET_URI: ${AZURE_JWK_SET_URI:-https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/discovery/v2.0/keys}
+      EVENTS_SERVICE_URL: ${EVENTS_SERVICE_URL:-http://ms-events:8081}
+      ORDERS_SERVICE_URL: ${ORDERS_SERVICE_URL:-http://ms-orders-queue:8082}
+    networks:
+      - cloudnative-net
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: eventos-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - ms-bff
+    networks:
+      - cloudnative-net
+
+volumes:
+  rabbitmq_data:
+  cloud_storage_local:
+
+networks:
+  cloudnative-net:
+    driver: bridge

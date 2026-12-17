@@ -1,0 +1,114 @@
+{
+  "info": {
+    "name": "CDY2204 - Eventos Cloud Native (EFT S9)",
+    "description": "Coleccion Postman para probar todos los microservicios, colas RabbitMQ (producir y consumir), almacenamiento Cloud y BFF.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{jwtToken}}", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "01 - Health Checks",
+      "item": [
+        {
+          "name": "BFF Health",
+          "request": { "method": "GET", "url": "{{bffUrl}}/api/bff/health" }
+        },
+        {
+          "name": "ms-events Health",
+          "request": { "method": "GET", "url": "{{eventsUrl}}/api/v1/health" }
+        },
+        {
+          "name": "ms-orders-queue Health",
+          "request": { "method": "GET", "url": "{{ordersUrl}}/api/v1/health" }
+        }
+      ]
+    },
+    {
+      "name": "02 - Eventos (via BFF)",
+      "item": [
+        {
+          "name": "Listar eventos disponibles",
+          "request": { "method": "GET", "url": "{{bffUrl}}/api/bff/events" }
+        },
+        {
+          "name": "Agregar nuevo evento",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"DevOps Day Santiago 2027\",\n  \"descripcion\": \"Encuentro de CI/CD, Docker, GitHub Actions y AWS\",\n  \"fechaEvento\": \"2027-07-20T14:00:00\",\n  \"ubicacion\": \"Centro Cultural Gabriela Mistral\",\n  \"precio\": 22000,\n  \"entradasDisponibles\": 150\n}"
+            },
+            "url": "{{bffUrl}}/api/bff/events"
+          }
+        },
+        {
+          "name": "Obtener evento por ID",
+          "request": { "method": "GET", "url": "{{bffUrl}}/api/bff/events/{{eventId}}" }
+        }
+      ]
+    },
+    {
+      "name": "03 - Colas RabbitMQ (Producir y Consumir via BFF)",
+      "item": [
+        {
+          "name": "Estado de cola RabbitMQ",
+          "request": { "method": "GET", "url": "{{bffUrl}}/api/bff/queue/status" }
+        },
+        {
+          "name": "1. PRODUCIR compra en cola",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventoId\": {{eventId}},\n  \"cantidad\": 3,\n  \"compradorEmail\": \"estudiante@duocuc.cl\"\n}"
+            },
+            "url": "{{bffUrl}}/api/bff/tickets/produce"
+          }
+        },
+        {
+          "name": "2. CONSUMIR compra desde cola (Resumen)",
+          "request": {
+            "method": "POST",
+            "url": "{{bffUrl}}/api/bff/tickets/consume"
+          }
+        },
+        {
+          "name": "Flujo completo 1 paso (Produce + Consume)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventoId\": {{eventId}},\n  \"cantidad\": 2,\n  \"compradorEmail\": \"cliente@duocuc.cl\"\n}"
+            },
+            "url": "{{bffUrl}}/api/bff/tickets/purchase"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Ordenes y Comprobante Cloud",
+      "item": [
+        {
+          "name": "Listar ordenes",
+          "request": { "method": "GET", "url": "{{bffUrl}}/api/bff/orders" }
+        },
+        {
+          "name": "Obtener orden por ID",
+          "request": { "method": "GET", "url": "{{bffUrl}}/api/bff/orders/{{orderId}}" }
+        },
+        {
+          "name": "Descargar comprobante JSON (Cloud Storage)",
+          "request": { "method": "GET", "url": "{{bffUrl}}/api/bff/orders/{{orderId}}/receipt" }
+        }
+      ]
+    }
+  ]
+}

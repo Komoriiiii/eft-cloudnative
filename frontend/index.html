@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eventos Cloud Native | Venta de Entradas</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js" defer></script>
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Eventos Cloud Native</h1>
+      <span>Microservicios Spring Boot · RabbitMQ · AWS S3 · Azure AD</span>
+    </div>
+    <div class="topbar-actions">
+      <span id="queueBadge" class="badge queue">Cola: 0 pendientes</span>
+      <span id="authBadge" class="badge auth">Modo Demo Local</span>
+      <button id="authBtn" class="btn-ghost" type="button">Iniciar sesion Azure AD</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="statusBanner" class="status-banner"></div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Eventos disponibles</h2>
+        <button id="refreshBtn" class="btn-ghost" type="button">Actualizar</button>
+      </div>
+      <div id="eventsGrid" class="events-grid"></div>
+    </section>
+
+    <div class="two-col">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Comprar entradas</h2>
+        </div>
+        <div id="selectedEventInfo" style="color: var(--muted); font-size: 0.9rem; margin-bottom: 12px;">
+          Selecciona un evento del catalogo superior para calcular tu compra.
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="ticketQty">Cantidad de entradas</label>
+            <input id="ticketQty" type="number" min="1" value="1" />
+          </div>
+          <div class="form-group">
+            <label for="buyerEmail">Correo del comprador</label>
+            <input id="buyerEmail" type="email" placeholder="cliente@duocuc.cl" value="cliente@duocuc.cl" />
+          </div>
+        </div>
+
+        <div class="summary-box" style="margin-top: 14px;">
+          <div class="summary-row"><span>Evento</span><strong id="prevName">—</strong></div>
+          <div class="summary-row"><span>Fecha</span><strong id="prevDate">—</strong></div>
+          <div class="summary-row"><span>Entradas</span><strong id="prevQty">0</strong></div>
+          <div class="summary-row"><span>Precio unitario</span><strong id="prevUnit">$0</strong></div>
+          <div class="summary-row total"><span>Total estimado</span><span id="prevTotal">$0</span></div>
+        </div>
+
+        <div class="btn-row">
+          <button id="buyNowBtn" class="btn-accent" type="button" disabled>Comprar ahora (Flujo completo)</button>
+          <button id="produceBtn" class="btn-warn" type="button" disabled>1. Producir en Cola</button>
+          <button id="consumeBtn" class="btn-primary" type="button">2. Consumir de Cola</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Resumen de compra confirmada</h2>
+        </div>
+        <div id="confirmedSummary" class="summary-box">
+          <p style="color: var(--muted); font-size: 0.9rem;">
+            Aun no has confirmado una compra. Cuando se consuma un mensaje de la cola RabbitMQ, veras aqui el detalle completo y el comprobante en Cloud Storage.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Agregar nuevo evento</h2>
+      </div>
+      <form id="createEventForm" class="form-grid">
+        <div class="form-group">
+          <label for="evNombre">Nombre del evento</label>
+          <input id="evNombre" required maxlength="150" placeholder="Ej: Feria Tecnologica 2027" />
+        </div>
+        <div class="form-group">
+          <label for="evFecha">Fecha y hora</label>
+          <input id="evFecha" type="datetime-local" required />
+        </div>
+        <div class="form-group">
+          <label for="evUbicacion">Ubicacion</label>
+          <input id="evUbicacion" required maxlength="200" placeholder="Ej: Teatro Municipal, Santiago" />
+        </div>
+        <div class="form-group">
+          <label for="evPrecio">Precio unitario (CLP)</label>
+          <input id="evPrecio" type="number" min="0" step="100" required placeholder="20000" />
+        </div>
+        <div class="form-group">
+          <label for="evStock">Entradas disponibles</label>
+          <input id="evStock" type="number" min="1" required value="100" />
+        </div>
+        <div class="form-group">
+          <label for="evImagen">Afiche del evento (opcional - Cloud S3)</label>
+          <input id="evImagen" type="file" accept="image/png,image/jpeg,image/webp" />
+        </div>
+        <div class="form-group full">
+          <label for="evDesc">Descripcion</label>
+          <textarea id="evDesc" rows="2" maxlength="500" placeholder="Breve detalle del evento"></textarea>
+        </div>
+        <div class="form-group full">
+          <button class="btn-primary" type="submit" style="width: fit-content;">Guardar evento</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Historial de ordenes procesadas</h2>
+      </div>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Evento</th>
+              <th>Comprador</th>
+              <th>Entradas</th>
+              <th>Unitario</th>
+              <th>Total</th>
+              <th>Estado</th>
+              <th>Comprobante</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
