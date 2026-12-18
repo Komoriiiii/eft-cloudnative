@@ -1,6 +1,6 @@
 // Configuracion editable 
 window.APP_CONFIG = {
-  BFF_BASE_URL: "https://py6dyab0b9.execute-api.us-east-1.amazonaws.com/prod",
+  BFF_BASE_URL: "https://py6dyab0b9.execute-api.us-east-1.amazonaws.com/prod/api/bff",
 
   AZURE_AD: {
     enabled: true, 
