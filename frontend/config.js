@@ -1,7 +1,6 @@
 // Configuracion editable 
 window.APP_CONFIG = {
-  // En local apunta al BFF (puerto 8080). En AWS reemplazar por la URL de API Gateway o EC2.
-  BFF_BASE_URL: "http://107.22.53.204:8080/api/bff",
+  BFF_BASE_URL: "https://py6dyab0b9.execute-api.us-east-1.amazonaws.com/prod",
 
   AZURE_AD: {
     enabled: true, 
